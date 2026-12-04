@@ -222,19 +222,19 @@ func (mr *MockGitHubAPIClientMockRecorder) GetLatestRelease(ctx, owner, repo any
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetLatestRelease", reflect.TypeOf((*MockGitHubAPIClient)(nil).GetLatestRelease), ctx, owner, repo)
 }
 
-// GetPullRequests mocks base method.
-func (m *MockGitHubAPIClient) GetPullRequests(ctx context.Context, owner, repo string) ([]services.PullRequestAPIData, error) {
+// GetOpenCounts mocks base method.
+func (m *MockGitHubAPIClient) GetOpenCounts(ctx context.Context, owner, repo string) (*services.OpenCountsAPIData, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetPullRequests", ctx, owner, repo)
-	ret0, _ := ret[0].([]services.PullRequestAPIData)
+	ret := m.ctrl.Call(m, "GetOpenCounts", ctx, owner, repo)
+	ret0, _ := ret[0].(*services.OpenCountsAPIData)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
-// GetPullRequests indicates an expected call of GetPullRequests.
-func (mr *MockGitHubAPIClientMockRecorder) GetPullRequests(ctx, owner, repo any) *gomock.Call {
+// GetOpenCounts indicates an expected call of GetOpenCounts.
+func (mr *MockGitHubAPIClientMockRecorder) GetOpenCounts(ctx, owner, repo any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetPullRequests", reflect.TypeOf((*MockGitHubAPIClient)(nil).GetPullRequests), ctx, owner, repo)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetOpenCounts", reflect.TypeOf((*MockGitHubAPIClient)(nil).GetOpenCounts), ctx, owner, repo)
 }
 
 // GetRepoData mocks base method.
