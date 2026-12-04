@@ -25,7 +25,7 @@ func (g *GitHubBaseService) GetRepoStats(ctx context.Context, owner, repo string
 		return nil, err
 	}
 
-	prs, err := g.client.GetPullRequests(ctx, owner, repo)
+	counts, err := g.client.GetOpenCounts(ctx, owner, repo)
 	if err != nil {
 		return nil, err
 	}
@@ -34,8 +34,8 @@ func (g *GitHubBaseService) GetRepoStats(ctx context.Context, owner, repo string
 		Name:          repoData.Name,
 		Owner:         repoData.Owner.Login,
 		Stars:         repoData.StargazersCount,
-		Issues:        repoData.OpenIssuesCount,
-		PullRequests:  len(prs),
+		Issues:        counts.Issues,
+		PullRequests:  counts.PullRequests,
 		Forks:         repoData.ForksCount,
 		UpdatedAt:     repoData.UpdatedAt,
 		DefaultBranch: repoData.DefaultBranch,

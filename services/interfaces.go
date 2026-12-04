@@ -21,7 +21,7 @@ type CacheService interface {
 type GitHubAPIClient interface {
 	Get(ctx context.Context, path string, response any) error
 	GetRepoData(ctx context.Context, owner, repo string) (*RepoAPIData, error)
-	GetPullRequests(ctx context.Context, owner, repo string) ([]PullRequestAPIData, error)
+	GetOpenCounts(ctx context.Context, owner, repo string) (*OpenCountsAPIData, error)
 	GetLatestRelease(ctx context.Context, owner, repo string) (*ReleaseAPIData, error)
 	CompareCommits(ctx context.Context, owner, repo, base, head string) (*CommitsComparisonAPIData, error)
 	GetStargazers(ctx context.Context, owner, repo string) ([]UserAPIData, error)

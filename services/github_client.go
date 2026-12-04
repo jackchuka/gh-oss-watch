@@ -20,7 +20,6 @@ type RepoAPIData struct {
 	Owner           OwnerData `json:"owner"`
 	StargazersCount int       `json:"stargazers_count"`
 	ForksCount      int       `json:"forks_count"`
-	OpenIssuesCount int       `json:"open_issues_count"`
 	UpdatedAt       time.Time `json:"updated_at"`
 	DefaultBranch   string    `json:"default_branch"`
 	Language        string    `json:"language"`
@@ -30,11 +29,9 @@ type OwnerData struct {
 	Login string `json:"login"`
 }
 
-type PullRequestAPIData struct {
-	ID     int    `json:"id"`
-	Number int    `json:"number"`
-	State  string `json:"state"`
-	Title  string `json:"title"`
+type OpenCountsAPIData struct {
+	Issues       int
+	PullRequests int
 }
 
 type ReleaseAPIData struct {
@@ -77,20 +74,27 @@ type DependabotAlertAPIData struct {
 
 type GitHubAPIClientImpl struct {
 	client      *api.RESTClient
+	gqlClient   *api.GraphQLClient
 	retryConfig RetryConfig
 }
 
 func NewGitHubAPIClient(enableCache bool) (GitHubAPIClient, error) {
-	restClient, err := api.NewRESTClient(api.ClientOptions{
+	opts := api.ClientOptions{
 		EnableCache: enableCache,
 		CacheTTL:    1 * time.Minute,
-	})
+	}
+	restClient, err := api.NewRESTClient(opts)
 	if err != nil {
 		return nil, NewConfigError("failed to create GitHub API client", err)
+	}
+	gqlClient, err := api.NewGraphQLClient(opts)
+	if err != nil {
+		return nil, NewConfigError("failed to create GitHub GraphQL client", err)
 	}
 
 	return &GitHubAPIClientImpl{
 		client:      restClient,
+		gqlClient:   gqlClient,
 		retryConfig: DefaultRetryConfig(),
 	}, nil
 }
@@ -130,20 +134,39 @@ func (c *GitHubAPIClientImpl) GetRepoData(ctx context.Context, owner, repo strin
 	return &repoData, nil
 }
 
-func (c *GitHubAPIClientImpl) GetPullRequests(ctx context.Context, owner, repo string) ([]PullRequestAPIData, error) {
-	prPath := fmt.Sprintf("repos/%s/%s/pulls?state=open", owner, repo)
-	var prs []PullRequestAPIData
+// REST's open_issues_count includes pull requests, and /pulls is paginated,
+// so GraphQL totalCount is the only single-call way to get both exactly.
+const openCountsQuery = `query($owner: String!, $name: String!) {
+  repository(owner: $owner, name: $name) {
+    issues(states: OPEN) { totalCount }
+    pullRequests(states: OPEN) { totalCount }
+  }
+}`
 
-	err := c.Get(ctx, prPath, &prs)
+func (c *GitHubAPIClientImpl) GetOpenCounts(ctx context.Context, owner, repo string) (*OpenCountsAPIData, error) {
+	var resp struct {
+		Repository struct {
+			Issues       struct{ TotalCount int }
+			PullRequests struct{ TotalCount int }
+		}
+	}
+	vars := map[string]any{"owner": owner, "name": repo}
+
+	err := WithRetry(ctx, c.retryConfig, func() error {
+		return c.gqlClient.DoWithContext(ctx, openCountsQuery, vars, &resp)
+	})
 	if err != nil {
 		var httpErr *api.HTTPError
 		if errors.As(err, &httpErr) {
-			return nil, NewAPIError("failed to fetch pull requests", httpErr.StatusCode, fmt.Sprintf("%s/%s", owner, repo), err)
+			return nil, NewAPIError("failed to fetch open issue and pull request counts", httpErr.StatusCode, fmt.Sprintf("%s/%s", owner, repo), err)
 		}
 		return nil, err
 	}
 
-	return prs, nil
+	return &OpenCountsAPIData{
+		Issues:       resp.Repository.Issues.TotalCount,
+		PullRequests: resp.Repository.PullRequests.TotalCount,
+	}, nil
 }
 
 func (c *GitHubAPIClientImpl) GetLatestRelease(ctx context.Context, owner, repo string) (*ReleaseAPIData, error) {
